@@ -1,0 +1,20 @@
+# VS 2008 / .NET CF 3.5 build output
+[Bb]in/
+[Oo]bj/
+*.suo
+*.user
+*.cache
+*.tmp
+
+# CAB packaging output — released as GitHub asset, not tracked
+QRCode-CAB/Debug/
+QRCode-CAB/Release/
+CabWiz.log
+
+# Claude Code workspace
+.claude/
+
+# OS junk
+Thumbs.db
+.DS_Store
+ehthumbs.db
