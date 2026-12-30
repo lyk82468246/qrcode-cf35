@@ -127,9 +127,21 @@ namespace QRCode
             MessageBox.Show(msg + "\n\n" + url, I18n.T("msg.tip"));
         }
 
+        public static string GetAppVersion()
+        {
+            try
+            {
+                Version v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+                if (v != null) return "v" + v.Major + "." + v.Minor + "." + v.Build;
+            }
+            catch { }
+            return "v1.1.0";
+        }
+
         public static void ShowAbout()
         {
-            string body = I18n.T("about.body") + "\n\n" + ProjectUrl + "\n\n" + I18n.T("about.openAsk");
+            string body = "QR Tool " + GetAppVersion() + "\n\n"
+                + I18n.T("about.body") + "\n\n" + ProjectUrl + "\n\n" + I18n.T("about.openAsk");
             DialogResult r = MessageBox.Show(body, I18n.T("menu.about"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.None, MessageBoxDefaultButton.Button2);
             if (r == DialogResult.Yes) OpenUrl(ProjectUrl);

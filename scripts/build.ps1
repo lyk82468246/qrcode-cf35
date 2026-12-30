@@ -5,7 +5,7 @@ param(
     [string]$Action = "Build",
     [switch]$BuildCab,
     [switch]$PackageRelease,
-    [string]$Version = "v1.0.0"
+    [string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,6 +28,17 @@ if (-not $Devenv) {
 
 if ($PackageRelease) {
     $BuildCab = $true
+}
+
+if ([string]::IsNullOrEmpty($Version)) {
+    $asmInfo = Join-Path $RepoRoot "QRCode\Properties\AssemblyInfo.cs"
+    if (Test-Path $asmInfo) {
+        $m = [regex]::Match((Get-Content $asmInfo -Raw), 'AssemblyVersion\("(\d+)\.(\d+)\.(\d+)(?:\.\d+)?"\)')
+        if ($m.Success) {
+            $Version = "v$($m.Groups[1].Value).$($m.Groups[2].Value).$($m.Groups[3].Value)"
+        }
+    }
+    if ([string]::IsNullOrEmpty($Version)) { $Version = "v1.1.0" }
 }
 
 $Switch = if ($Action -eq "Rebuild") { "/Rebuild" } else { "/Build" }
