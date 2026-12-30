@@ -5,13 +5,16 @@
 *.user
 *.cache
 *.tmp
+vs2008-*.log
 
-# CAB packaging output — released as GitHub asset, not tracked
+# CAB & release packaging output — released as GitHub asset, not tracked
 QRCode-CAB/Debug/
 QRCode-CAB/Release/
 CabWiz.log
+tmp/
+dist/
 
-# Claude Code workspace
+# Editor / agent local workspace
 .claude/
 
 # OS junk

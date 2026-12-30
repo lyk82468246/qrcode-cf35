@@ -674,12 +674,12 @@
         "Product"
         {
         "Name" = "8:Microsoft Visual Studio"
-        "ProductName" = "8:QRCode-CAB"
+        "ProductName" = "8:QRCode"
         "Manufacturer" = "8:Joe"
-        "OSVersionMin" = "8:4.0"
+        "OSVersionMin" = "8:5.00"
         "OSVersionMax" = "8:6.99"
         "NoUninstall" = "11:FALSE"
-        "Compress" = "11:FALSE"
+        "Compress" = "11:TRUE"
         "CESetupDLL" = "8:"
         }
         "ProjectOutput"
