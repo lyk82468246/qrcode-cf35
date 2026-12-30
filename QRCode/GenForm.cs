@@ -40,7 +40,8 @@ namespace QRCode
             if (_layoutReady) RelayoutControls();
         }
 
-        // 不依赖设计期 (240,268)，全部按 ClientSize + DPI 计算。
+        // 不依赖设计期 (240,268)，按 ClientSize + DPI 动态计算；
+        // 兼顾 131 DPI 窄屏（WM5 Standard 240x320）与横屏（480x272 / 320x240 / 800x480）左右分栏。
         private void RelayoutControls()
         {
             int cw = this.ClientSize.Width;
@@ -51,20 +52,49 @@ namespace QRCode
             try { using (Graphics g = this.CreateGraphics()) scale = g.DpiX / 96f; }
             catch { }
             if (scale < 0.5f) scale = 1f;
+            float effScale = (cw <= 240 && scale > 1.05f) ? 1.05f : scale;
 
-            int pad = (int)(5 * scale);
-            int rowH = (int)(26 * scale);
-            int labelW = (int)(46 * scale);
+            int pad = (int)(5 * effScale);
+            int rowH = (int)(26 * effScale);
+            int labelW = (int)(44 * effScale);
+            int textPad = (int)(4 * effScale);
+
+            bool landscape = (cw > ch * 115 / 100);
+            if (landscape)
+            {
+                int leftW = (cw - 3 * pad) * 52 / 100;
+                if (leftW < 100) leftW = 100;
+                int rightX = pad + leftW + pad;
+                int rightW = cw - pad - rightX;
+                if (rightW < 60) rightW = 60;
+
+                // 左栏：类型选择 + 多行输入占满剩余高度
+                lblGenType.Bounds = new Rectangle(pad, pad + textPad, labelW, rowH);
+                int cmbX = pad + labelW + pad;
+                int cmbW = pad + leftW - cmbX;
+                if (cmbW < 30) cmbW = 30;
+                cmbFormat.Bounds = new Rectangle(cmbX, pad, cmbW, rowH);
+
+                int inY = pad + rowH + pad;
+                int inH = ch - pad - inY;
+                if (inH < rowH) inH = rowH;
+                txtGenInput.Bounds = new Rectangle(pad, inY, leftW, inH);
+
+                // 右栏：全高二维码预览
+                picGen.Bounds = new Rectangle(rightX, pad, rightW, ch - 2 * pad);
+                return;
+            }
+
             int inputH = rowH * 3;
-            int textPad = (int)(4 * scale);
+            if (inputH > ch / 3) inputH = Math.Max(rowH * 2, ch / 3);
 
-            // 顶部：Type: [Combobox]
+            // 竖屏顶部：Type: [Combobox]
             int y = pad;
             lblGenType.Bounds = new Rectangle(pad, y + textPad, labelW, rowH);
-            int cmbX = pad + labelW + pad;
-            int cmbW = cw - pad - cmbX;
-            if (cmbW < 30) cmbW = 30;
-            cmbFormat.Bounds = new Rectangle(cmbX, y, cmbW, rowH);
+            int pCmbX = pad + labelW + pad;
+            int pCmbW = cw - pad - pCmbX;
+            if (pCmbW < 30) pCmbW = 30;
+            cmbFormat.Bounds = new Rectangle(pCmbX, y, pCmbW, rowH);
 
             // 输入框
             y += rowH + pad;

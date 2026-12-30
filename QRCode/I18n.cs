@@ -143,6 +143,13 @@ namespace QRCode
             en["msg.urlFallback"] = "Could not launch a browser. URL:";
             zh["msg.urlFallback"] = "无法启动浏览器，请手动打开此地址：";
 
+            // built-in file picker (commdlg.dll fallback)
+            en["picker.title"] = "Select Image";           zh["picker.title"] = "选择图片";
+            en["picker.open"] = "Open";                    zh["picker.open"] = "打开";
+            en["picker.up"] = "Up";                        zh["picker.up"] = "上级";
+            en["picker.cancel"] = "Cancel";                zh["picker.cancel"] = "取消";
+            en["picker.allFiles"] = "Show all files";      zh["picker.allFiles"] = "显示所有文件";
+
             // file dialog filter (single-pattern; 多段过滤器在某些 WinForms/Common-Dialog 组合下卡死，
             // 与 LocalSend 对齐使用单段 *.*。)
             en["filter.images"] = "All files|*.*";

@@ -24,6 +24,7 @@ $Sources = @(
     (Join-Path $RepoRoot "QRCode\DiagLog.cs"),
     (Join-Path $RepoRoot "QRCode\I18n.cs"),
     (Join-Path $RepoRoot "QRCode\Json.cs"),
+    (Join-Path $RepoRoot "QRCode\SmokeRunner.cs"),
     (Join-Path $RepoRoot "QRCode\StorageGuard.cs"),
     (Join-Path $RepoRoot "QRCode\UrlHelper.cs")
 )

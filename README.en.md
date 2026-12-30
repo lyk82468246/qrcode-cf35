@@ -18,7 +18,8 @@ A lightweight QR code and 1D barcode utility for **Windows Mobile 6 Professional
   - Camera capture is pinned to VGA (`640x480`) and `StillQuality.Low` to avoid 5MP OOMs and multi-minute save stalls;
   - Loaded images are downsampled to `<= 800px` on the longest side before ZXing decoding;
   - Two-stage decoding (fast path without rotation / `TryHarder`, falling back to strict mode only on miss);
-  - Adaptive layout using `Screen.PrimaryScreen.WorkingArea` and `DpiX / 96f` across QVGA / VGA / WVGA displays while preserving the top status bar.
+  - Adaptive layout using `Screen.PrimaryScreen.WorkingArea` and `DpiX / 96f` across portrait QVGA/VGA/WVGA, landscape split-pane (`480x272`, `320x240`, `800x480`), and `131 DPI` narrow screens, with a built-in `commdlg.dll`-free file picker fallback;
+  - Power-loss-safe atomic config writes (`.tmp` → `.bak` recovery), pre-write free-space checks, opt-in 128 KiB bounded `--diag-log`, and headless `--smoke-roundtrip` self-test.
 
 ---
 

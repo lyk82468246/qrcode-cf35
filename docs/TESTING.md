@@ -50,7 +50,30 @@ python scripts\audit_repo.py
 
 ---
 
-## 4. 第四层：真机 / 模拟器功能验收清单
+## 4. 第四层：32 位 RAPI 1 真机 / 模拟器自动化门禁与 CLI 参数
+
+### 4.1 `QRCode.exe` 内置诊断与自测参数
+
+| 参数 | 用途 |
+| :--- | :--- |
+| `--diag-log` | 在 Release 构建中按需启用 128 KiB 有界诊断日志（写入 `\Temp\qrcode-debug.log` 或 `%TEMP%\qrcode-debug.log`） |
+| `--smoke-roundtrip <out_dir>` | 无头执行 QR + Code 128 生成、PNG 落盘、降采样、两段式解码与 `AppSettings` 断电恢复闭环，输出 `<out_dir>\smoke.log`（以 `SMOKE_PASS` / `SMOKE_FAIL` 结尾） |
+
+### 4.2 RAPI 1 自动化设备门禁
+
+先在 Windows Mobile Device Center (WMDC) 中确认设备或模拟器处于“已连接”状态，再运行：
+
+```powershell
+.\scripts\device_gate.ps1 -Configuration Release
+```
+
+脚本自动在 64 位 PowerShell 下自举切换至 32 位 `SysWOW64` PowerShell（不重启或杀掉 WMDC 服务），依次验证：
+1. **可执行冒烟**：推送 `QRCode.exe` + `zxing.ce3.5.dll` 至 `\Temp\QRCode-smoke-*`，执行 `--smoke-roundtrip` 并拉回 `smoke.log`、生成 PNG 与 `qrcode-debug.log`；
+2. **CAB 安装与升级保留**：预埋哨兵 `config.json`（先备份原有配置），调用 `\Windows\wceload.exe /silent /noui` 安装 `QRCode-CAB.cab`，校验主程序、DLL 与开始菜单快捷方式（兼容 Pocket PC `CSIDL_PROGRAMS` 与 Smartphone `CSIDL_STARTMENU`）落地、**原有 `config.json` 未被覆盖**，并直接从 `\Program Files\QRCode\QRCode.exe` 运行冒烟验证。
+
+---
+
+## 5. 第五层：真机 / 模拟器人工验收清单
 
 在 Windows Mobile 6 Professional（及有条件时的 WM5 / 纯 CE5）设备上部署后，按以下清单手测：
 

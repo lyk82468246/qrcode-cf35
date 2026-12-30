@@ -45,6 +45,8 @@
 - **[GenForm.cs](../QRCode/GenForm.cs)**：13 种码制选择、文本输入、调用 ZXing 编码并绘制预览、导出 PNG。
 - **[DecForm.cs](../QRCode/DecForm.cs)**：图库选图、摄像头捕获、等比降采样、两段式异步解码、结果展示、URL 跳转提示与文本导出。
 - **[ImageBox.cs](../QRCode/ImageBox.cs)**：自绘图像控件，支持 `Normal` / `CenterImage` / `Zoom` / `Stretch` 与灰边框，避免 CF 原生 `PictureBox` 在缩放与边框上的局限。
+- **[FilePickerForm.cs](../QRCode/FilePickerForm.cs)**：零 `commdlg.dll` 依赖的内置目录浏览器（支持触屏与 D-Pad / 方向键），在 WM5 Standard (Smartphone) 或缺少 `\Windows\commdlg.dll` 的精简 WinCE 5.0 ROM 上自动替代系统 `OpenFileDialog`。
+- **[SmokeRunner.cs](../QRCode/SmokeRunner.cs)**：无头自测入口（`QRCode.exe --smoke-roundtrip <out_dir>`），在真机/模拟器或宿主机上验证生成、PNG 落盘、降采样、两段式解码与配置断电恢复闭环。
 - **[BarcodeService.cs](../QRCode/BarcodeService.cs)**：无 UI 依赖的条码编解码与降采样引擎（13 种格式编码、`LockBits` 位图转换、`LoadDownsampled`、`DecodeTwoStage`）。
 - **[StorageGuard.cs](../QRCode/StorageGuard.cs)**：断电安全原子文本写入（`.tmp` → `Flush` → `.bak` 备份 → 替换 → 删 `.bak`）、位图安全落盘与写前磁盘空间预检（P/Invoke `GetDiskFreeSpaceExW` 兼容 WinCE `coredll.dll` 与桌面 `kernel32.dll`）。
 - **[DiagLog.cs](../QRCode/DiagLog.cs)**：128 KiB 封顶有界诊断日志（Debug 自动开启，Release 通过 `--diag-log` 按需开启，落盘至 `\Temp\qrcode-debug.log` 或 `%TEMP%\qrcode-debug.log`）。
@@ -72,4 +74,4 @@
 ## 4. 平台与兼容性边界
 
 - **可选 WM6 程序集隔离**：`Microsoft.WindowsMobile.Forms` 仅在 `DecForm.DoScan()` 内部直接引用，并由 `Scan()` 外层 `try/catch` 捕获异常；在无该程序集的纯 WinCE 5.0 或桌面环境中，程序可正常启动并使用生成与图库解析功能。
-- **自适应 DPI 布局**：窗体构造时使用 `Screen.PrimaryScreen.WorkingArea`（自动扣除顶部状态栏），控件位置与高度全部在 `RelayoutControls()` 中按 `ClientSize` 和 `DpiX / 96f` 计算，不依赖设计期 QVGA 坐标。
+- **自适应 DPI、横屏分栏与窄屏适配**：窗体构造时使用 `Screen.PrimaryScreen.WorkingArea`（自动扣除顶部状态栏），控件位置与高度全部在 `RelayoutControls()` 中按 `ClientSize` 和 `DpiX / 96f` 计算；当 `cw > ch * 1.15`（如 `480×272`、`320×240`、`800×480` 横屏）自动切换左右分栏；在 `cw <= 240` 的 `131 DPI` 窄屏（WM5 Standard QVGA）下自动对缩放因子封顶，防止控件溢出。

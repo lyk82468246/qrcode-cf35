@@ -18,7 +18,8 @@
   - 摄像头分辨率锁定 VGA (`640×480`) + `StillQuality.Low`，避免默认 5MP 导致的长时间保存卡死与 OOM；
   - 图片解码前自动按最长边 `<= 800px` 等比缩放；
   - 解码采用两段式（快路径无旋转/关闭 `TryHarder` → 未命中再走严格回退），显著缩短常见场景等待时间；
-  - 按 `WorkingArea` 与 `DpiX / 96f` 动态排布，适配 QVGA / VGA / WVGA 屏幕并保留系统状态栏。
+  - 按 `WorkingArea` 与 `DpiX / 96f` 动态排布，适配 QVGA / VGA / WVGA 竖屏、`480×272` 等横屏左右分栏及 `131 DPI` 窄屏；缺少 `commdlg.dll` 时自动回退内置文件浏览器；
+  - 配置采用 `.tmp` → `.bak` 原子落盘与损坏自动恢复，写图/写文本前预检剩余存储空间，支持 `--diag-log` 128 KiB 有界日志与 `--smoke-roundtrip` 自测。
 
 ---
 

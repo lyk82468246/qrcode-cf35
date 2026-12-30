@@ -30,8 +30,8 @@ namespace QRCode
             if (_layoutReady) RelayoutControls();
         }
 
-        // 不依赖设计期的 (240,268)，所有位置都按当前 ClientSize + DPI 计算。
-        // 这样 QVGA / VGA / WVGA 都能正确铺满屏幕。
+        // 不依赖设计期的 (240,268)，按当前 ClientSize + DPI 计算；
+        // 兼顾 131 DPI 窄屏（WM5 Standard 240x320）与横屏（480x272 / 320x240 / 800x480）左右分栏。
         private void RelayoutControls()
         {
             int cw = this.ClientSize.Width;
@@ -42,16 +42,52 @@ namespace QRCode
             try { using (Graphics g = this.CreateGraphics()) scale = g.DpiX / 96f; }
             catch { }
             if (scale < 0.5f) scale = 1f;
+            float effScale = (cw <= 240 && scale > 1.05f) ? 1.05f : scale;
 
-            int pad = (int)(5 * scale);
-            int rowH = (int)(26 * scale);
-            int labelW = (int)(46 * scale);
-            int btnW = (int)(60 * scale);
-            int detectedH = (int)(20 * scale);
+            int pad = (int)(5 * effScale);
+            int rowH = (int)(26 * effScale);
+            int labelW = (int)(42 * effScale);
+            int btnW = (int)(56 * effScale);
+            int detectedH = (int)(20 * effScale);
+            int textPad = (int)(4 * effScale);
+
+            bool landscape = (cw > ch * 115 / 100);
+            if (landscape)
+            {
+                int leftW = (cw - 3 * pad) * 48 / 100;
+                if (leftW < 80) leftW = 80;
+                int rightX = pad + leftW + pad;
+                int rightW = cw - pad - rightX;
+                if (rightW < 100) rightW = 100;
+
+                // 左栏：全高图片预览
+                picDec.Bounds = new Rectangle(pad, pad, leftW, ch - 2 * pad);
+
+                // 右栏顶部：File: [path] [Browse]
+                int ry = pad;
+                lblPath.Bounds = new Rectangle(rightX, ry + textPad, labelW, rowH);
+                btnBrowse.Bounds = new Rectangle(cw - pad - btnW, ry, btnW, rowH);
+                int rPathX = rightX + labelW + pad;
+                int rPathW = btnBrowse.Left - pad - rPathX;
+                if (rPathW < 30) rPathW = 30;
+                txtFilePath.Bounds = new Rectangle(rPathX, ry, rPathW, rowH);
+
+                // 右栏中部：识别类型
+                ry += rowH + pad;
+                lblFormat.Bounds = new Rectangle(rightX, ry, rightW, detectedH);
+
+                // 右栏底部：多行结果占满剩余高度
+                ry += detectedH + pad;
+                int rResH = ch - pad - ry;
+                if (rResH < rowH) rResH = rowH;
+                txtResult.Bounds = new Rectangle(rightX, ry, rightW, rResH);
+                return;
+            }
+
             int resultH = rowH * 3;
-            int textPad = (int)(4 * scale);
+            if (resultH > ch / 3) resultH = Math.Max(rowH * 2, ch / 3);
 
-            // 顶部：File: [path] [Browse]
+            // 竖屏顶部：File: [path] [Browse]
             int y = pad;
             lblPath.Bounds = new Rectangle(pad, y + textPad, labelW, rowH);
             btnBrowse.Bounds = new Rectangle(cw - pad - btnW, y, btnW, rowH);
@@ -142,13 +178,50 @@ namespace QRCode
 
         private void Browse()
         {
-            // 不用 using 块：对齐 LocalSend 的做法，避免 CF 的 OFD 与 Dispose 模式偶发冲突
-            OpenFileDialog ofd = new OpenFileDialog();
-            ofd.Filter = I18n.T("filter.images");
-            if (ofd.ShowDialog() == DialogResult.OK)
+            // WM5 Standard 与部分精简 WinCE 5.0 ROM 缺少 \Windows\commdlg.dll，
+            // 自动切到内置免 commdlg 文件浏览器；WM6 Pro 与桌面优先用系统 OpenFileDialog。
+            if (Environment.OSVersion.Platform == PlatformID.WinCE
+                && !File.Exists("\\Windows\\commdlg.dll"))
             {
-                if (!string.IsNullOrEmpty(ofd.FileName) && File.Exists(ofd.FileName))
-                    LoadAndDecode(ofd.FileName);
+                DiagLog.Info("commdlg.dll absent; using built-in FilePickerForm");
+                BrowseBuiltIn();
+                return;
+            }
+
+            try
+            {
+                // 不用 using 块：对齐 LocalSend 的做法，避免 CF 的 OFD 与 Dispose 模式偶发冲突
+                OpenFileDialog ofd = new OpenFileDialog();
+                ofd.Filter = I18n.T("filter.images");
+                if (ofd.ShowDialog() == DialogResult.OK)
+                {
+                    if (!string.IsNullOrEmpty(ofd.FileName) && File.Exists(ofd.FileName))
+                        LoadAndDecode(ofd.FileName);
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagLog.Error("OpenFileDialog failed; falling back to FilePickerForm", ex);
+                BrowseBuiltIn();
+            }
+        }
+
+        private void BrowseBuiltIn()
+        {
+            string initDir = null;
+            if (!string.IsNullOrEmpty(AppState.LoadedFilePath))
+            {
+                try { initDir = Path.GetDirectoryName(AppState.LoadedFilePath); }
+                catch { }
+            }
+            using (FilePickerForm picker = new FilePickerForm(initDir))
+            {
+                if (picker.ShowDialog() == DialogResult.OK
+                    && !string.IsNullOrEmpty(picker.SelectedPath)
+                    && File.Exists(picker.SelectedPath))
+                {
+                    LoadAndDecode(picker.SelectedPath);
+                }
             }
         }
 

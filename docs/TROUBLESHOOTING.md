@@ -36,7 +36,8 @@
 ### 2.3 点击“浏览”卡死或无响应
 - **原因**：
   - 在部分 `.NET CF` / WinForms 环境下，给 `OpenFileDialog` 设多段过滤器（如 `*.png;*.jpg`）或包在 `using` 块中容易卡死（本项目已固定为单段 `*.*` 且不用 `using`）；
-  - 在 **WM5 Standard (Smartphone)** 或部分精简 **WinCE 5.0** ROM 中，系统盘可能根本没有 `\Windows\commdlg.dll`，导致系统 `OpenFileDialog` 无法弹出。
+  - 在 **WM5 Standard (Smartphone)** 或部分精简 **WinCE 5.0** ROM 中，系统盘可能根本没有 `\Windows\commdlg.dll`。
+- **说明**：`DecForm.Browse()` 现已自动检测 `\Windows\commdlg.dll` 是否存在（并在 `OpenFileDialog` 异常时自动回退），缺失时直接打开零依赖的内置 [FilePickerForm](../QRCode/FilePickerForm.cs)（支持方向键、回车与触屏）。
 
 ### 2.4 点击“扫码”提示摄像头不可用
 - **原因**：

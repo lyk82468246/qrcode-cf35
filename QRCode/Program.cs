@@ -14,11 +14,16 @@ namespace QRCode
         public static bool ExitRequested;
 
         [MTAThread]
-        static void Main(string[] args)
+        static int Main(string[] args)
         {
-            ParseCliFlags(args);
+            string smokeDir = ParseCliFlags(args);
             DiagLog.Info("Startup platform=" + Environment.OSVersion.Platform
                 + " version=" + Environment.OSVersion.Version);
+
+            if (smokeDir != null)
+            {
+                return SmokeRunner.RunRoundtrip(smokeDir);
+            }
 
             AppSettings cfg = AppSettings.LoadOrCreate();
             if (!string.IsNullOrEmpty(cfg.Language)) I18n.Current = cfg.Language;
@@ -38,11 +43,13 @@ namespace QRCode
                 AppState.DisposeBitmaps();
                 DiagLog.Info("Shutdown complete");
             }
+            return 0;
         }
 
-        private static void ParseCliFlags(string[] args)
+        private static string ParseCliFlags(string[] args)
         {
-            if (args == null) return;
+            string smokeDir = null;
+            if (args == null) return null;
             for (int i = 0; i < args.Length; i++)
             {
                 string a = args[i];
@@ -51,7 +58,15 @@ namespace QRCode
                 {
                     DiagLog.Enable(null);
                 }
+                else if (a == "--smoke-roundtrip")
+                {
+                    if (i + 1 < args.Length && !string.IsNullOrEmpty(args[i + 1]))
+                        smokeDir = args[++i];
+                    else
+                        smokeDir = "";
+                }
             }
+            return smokeDir;
         }
 
         public static void RequestExit()

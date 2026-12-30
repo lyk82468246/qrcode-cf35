@@ -28,6 +28,7 @@ namespace HostTests
                 Run("AppSettings atomic save and .bak/.tmp recovery", delegate { TestAppSettingsRecovery(tempRoot); });
                 Run("BarcodeService LoadDownsampled scaling", delegate { TestLoadDownsampled(tempRoot); });
                 Run("BarcodeService all 13 formats encode/decode round-trip", delegate { TestAll13BarcodeFormats(tempRoot); });
+                Run("SmokeRunner headless roundtrip gate", delegate { TestSmokeRunner(tempRoot); });
             }
             finally
             {
@@ -300,6 +301,20 @@ namespace HostTests
                     }
                 }
             }
+        }
+
+        private static void TestSmokeRunner(string tempRoot)
+        {
+            string smokeDir = Path.Combine(tempRoot, "smoke-out");
+            int rc = SmokeRunner.RunRoundtrip(smokeDir);
+            Assert(rc == 0, "SmokeRunner returned non-zero: " + rc);
+
+            string logPath = Path.Combine(smokeDir, "smoke.log");
+            Assert(File.Exists(logPath), "smoke.log missing");
+            string logText = File.ReadAllText(logPath, Encoding.UTF8);
+            Assert(logText.IndexOf("SMOKE_PASS", StringComparison.Ordinal) >= 0, "smoke.log missing SMOKE_PASS");
+            Assert(File.Exists(Path.Combine(smokeDir, "smoke_qr.png")), "smoke_qr.png missing");
+            Assert(File.Exists(Path.Combine(smokeDir, "smoke_c128.png")), "smoke_c128.png missing");
         }
     }
 }
