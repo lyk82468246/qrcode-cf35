@@ -11,6 +11,32 @@ namespace QRCode
         public static Bitmap GeneratedBitmap;
         public static Bitmap LoadedBitmap;
 
+        public static void ClearLoadedBitmap()
+        {
+            Bitmap old = LoadedBitmap;
+            LoadedBitmap = null;
+            if (old != null) old.Dispose();
+        }
+
+        public static void DisposeBitmaps()
+        {
+            Bitmap gen = GeneratedBitmap;
+            GeneratedBitmap = null;
+            if (gen != null)
+            {
+                try { gen.Dispose(); }
+                catch { }
+            }
+
+            Bitmap loaded = LoadedBitmap;
+            LoadedBitmap = null;
+            if (loaded != null)
+            {
+                try { loaded.Dispose(); }
+                catch { }
+            }
+        }
+
         // -- 持久化字段的便捷转发，背后实际写 AppSettings --
 
         public static string InputText

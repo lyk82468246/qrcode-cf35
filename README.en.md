@@ -50,10 +50,13 @@ Requirements: **Visual Studio 2008**, **Windows Mobile 6 Professional SDK**, and
 # 1. Run static repository compliance audit
 python scripts\audit_repo.py
 
-# 2. Build Release and CAB via VS2008
+# 2. Run desktop .NET 3.5 host regression tests (all 13 barcode formats + settings recovery)
+.\scripts\test_host.ps1
+
+# 3. Build Release and CAB via VS2008
 .\scripts\build.ps1 -Configuration Release -BuildCab
 
-# 3. Package CAB + portable ZIP + SHA256SUMS.txt into dist\
+# 4. Package CAB + portable ZIP + SHA256SUMS.txt into dist\
 .\scripts\build.ps1 -Configuration Release -BuildCab -PackageRelease
 ```
 

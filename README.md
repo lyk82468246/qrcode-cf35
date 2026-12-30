@@ -50,10 +50,13 @@
 # 1. 运行仓库静态合规审计（工程格式、文件引用、i18n 键对齐、CF 3.5 红线、文档链接）
 python scripts\audit_repo.py
 
-# 2. 使用 VS2008 正式编译 Release（含可选 CAB 构建与发布校验）
+# 2. 运行宿主机 .NET 3.5 核心回归测试（覆盖全部 13 种码制编解码与断电恢复）
+.\scripts\test_host.ps1
+
+# 3. 使用 VS2008 正式编译 Release（含可选 CAB 构建与发布校验）
 .\scripts\build.ps1 -Configuration Release -BuildCab
 
-# 3. 打包 CAB + 绿色便携 ZIP + SHA256SUMS.txt（输出至 dist\）
+# 4. 打包 CAB + 绿色便携 ZIP + SHA256SUMS.txt（输出至 dist\）
 .\scripts\build.ps1 -Configuration Release -BuildCab -PackageRelease
 ```
 

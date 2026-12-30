@@ -19,7 +19,25 @@ python scripts\audit_repo.py
 
 ---
 
-## 2. 第二层：构建与 CAB 载荷门禁
+## 2. 第二层：宿主机 `.NET 3.5` 核心逻辑回归（秒级闭环）
+
+```powershell
+.\scripts\test_host.ps1
+```
+
+使用桌面 `.NET Framework 3.5`（`csc.exe`）直接编译运行 [tests/HostTests/HostTestRunner.cs](../tests/HostTests/HostTestRunner.cs) 与生产核心源码（引用同份 `zxing.ce3.5.dll`），覆盖：
+1. `Json` 编解码、转义、Unicode `\uXXXX` 与非法 JSON 异常；
+2. `UrlHelper` 协议头、`www.`、常见 TLD 白名单、带空白拒绝与自动补 `http://`；
+3. `I18n` 语言切换、格式化占位符与 `LanguageChanged` 事件；
+4. `DiagLog` 128 KiB 封顶与截断标记校验；
+5. `StorageGuard` 剩余空间探测与原子落盘；
+6. `AppSettings` 原子读写、主配置损坏自动从 `.bak` 恢复及 `.tmp` 恢复；
+7. `BarcodeService.LoadDownsampled` 大图等比缩放与小图原样保留；
+8. **全部 13 种支持码制**（含中文 UTF-8 QR 码）的编码 → PNG 保存 → 降采样加载 → 两段式解码全闭环。
+
+---
+
+## 3. 第三层：构建与 CAB 载荷门禁
 
 ```powershell
 .\scripts\build.ps1 -Configuration Release -BuildCab -PackageRelease
@@ -32,7 +50,7 @@ python scripts\audit_repo.py
 
 ---
 
-## 3. 第三层：真机 / 模拟器功能验收清单
+## 4. 第四层：真机 / 模拟器功能验收清单
 
 在 Windows Mobile 6 Professional（及有条件时的 WM5 / 纯 CE5）设备上部署后，按以下清单手测：
 

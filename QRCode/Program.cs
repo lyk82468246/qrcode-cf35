@@ -10,12 +10,16 @@ namespace QRCode
         public static GenForm GenInstance;
         public static DecForm DecInstance;
 
-        // 真正退出标志。OnClosing 用它区分"切换隐藏"与"用户点了退出"。
+        // 真正退出标志。OnClosing 用它避免递归关闭。
         public static bool ExitRequested;
 
         [MTAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            ParseCliFlags(args);
+            DiagLog.Info("Startup platform=" + Environment.OSVersion.Platform
+                + " version=" + Environment.OSVersion.Version);
+
             AppSettings cfg = AppSettings.LoadOrCreate();
             if (!string.IsNullOrEmpty(cfg.Language)) I18n.Current = cfg.Language;
 
@@ -25,14 +29,37 @@ namespace QRCode
             Form start = (cfg.LastForm == "dec") ? (Form)DecInstance : GenInstance;
 
             // 只有一次 Application.Run；start 是"锚窗体"，它真正关闭时消息泵才退出。
-            Application.Run(start);
+            try
+            {
+                Application.Run(start);
+            }
+            finally
+            {
+                AppState.DisposeBitmaps();
+                DiagLog.Info("Shutdown complete");
+            }
+        }
+
+        private static void ParseCliFlags(string[] args)
+        {
+            if (args == null) return;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = args[i];
+                if (string.IsNullOrEmpty(a)) continue;
+                if (a == "--diag-log")
+                {
+                    DiagLog.Enable(null);
+                }
+            }
         }
 
         public static void RequestExit()
         {
+            if (ExitRequested) return;
             ExitRequested = true;
-            // 关闭顺序：先关非锚窗体，再关锚窗体让 Application.Run 返回。
-            // 因为我们不知道哪一个是锚（取决于启动时的 LastForm），都关一遍即可。
+            DiagLog.Info("Exit requested");
+            // 关闭顺序：两个窗体都关一遍，让锚窗体退出 Application.Run。
             try { if (DecInstance != null && !DecInstance.IsDisposed) DecInstance.Close(); } catch { }
             try { if (GenInstance != null && !GenInstance.IsDisposed) GenInstance.Close(); } catch { }
         }

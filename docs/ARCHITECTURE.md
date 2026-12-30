@@ -28,8 +28,9 @@
                                   v
 +-------------------------------------------------------------------+
 | 核心服务与基础层（无窗体控件依赖，便于宿主机 .NET 3.5 直接测试）  |
-|  AppState.cs  |  AppSettings.cs  |  AppPaths.cs  |  Json.cs       |
-|  I18n.cs      |  UrlHelper.cs    |  (ZXing.Net CF 3.5)            |
+|  BarcodeService.cs | StorageGuard.cs | DiagLog.cs | AppState.cs   |
+|  AppSettings.cs    | AppPaths.cs     | Json.cs    | I18n.cs       |
+|  UrlHelper.cs      | (ZXing.Net CF 3.5)                           |
 +-------------------------------------------------------------------+
                                   |
                                   v
@@ -44,7 +45,10 @@
 - **[GenForm.cs](../QRCode/GenForm.cs)**：13 种码制选择、文本输入、调用 ZXing 编码并绘制预览、导出 PNG。
 - **[DecForm.cs](../QRCode/DecForm.cs)**：图库选图、摄像头捕获、等比降采样、两段式异步解码、结果展示、URL 跳转提示与文本导出。
 - **[ImageBox.cs](../QRCode/ImageBox.cs)**：自绘图像控件，支持 `Normal` / `CenterImage` / `Zoom` / `Stretch` 与灰边框，避免 CF 原生 `PictureBox` 在缩放与边框上的局限。
-- **[AppState.cs](../QRCode/AppState.cs)**：内存中运行时位图持有者（`GeneratedBitmap`、`LoadedBitmap`），并将可持久化字段转发至 `AppSettings.Current`。
+- **[BarcodeService.cs](../QRCode/BarcodeService.cs)**：无 UI 依赖的条码编解码与降采样引擎（13 种格式编码、`LockBits` 位图转换、`LoadDownsampled`、`DecodeTwoStage`）。
+- **[StorageGuard.cs](../QRCode/StorageGuard.cs)**：断电安全原子文本写入（`.tmp` → `Flush` → `.bak` 备份 → 替换 → 删 `.bak`）、位图安全落盘与写前磁盘空间预检（P/Invoke `GetDiskFreeSpaceExW` 兼容 WinCE `coredll.dll` 与桌面 `kernel32.dll`）。
+- **[DiagLog.cs](../QRCode/DiagLog.cs)**：128 KiB 封顶有界诊断日志（Debug 自动开启，Release 通过 `--diag-log` 按需开启，落盘至 `\Temp\qrcode-debug.log` 或 `%TEMP%\qrcode-debug.log`）。
+- **[AppState.cs](../QRCode/AppState.cs)**：内存中运行时位图持有者（`GeneratedBitmap`、`LoadedBitmap`），负责在加载新图前释放旧图与退出时统一回收，并将可持久化字段转发至 `AppSettings.Current`。
 - **[AppSettings.cs](../QRCode/AppSettings.cs)** / **[Json.cs](../QRCode/Json.cs)** / **[AppPaths.cs](../QRCode/AppPaths.cs)**：无外部依赖的轻量 JSON 配置读写，输出与配置统一落在 `<Personal>\QRCode\`（WM 为 `\My Documents\QRCode\`，PC 为用户文档目录，失败回退至 exe 同目录）。
 - **[I18n.cs](../QRCode/I18n.cs)**：中/英双语内存词典，按系统区域默认探测，切换时通过 `LanguageChanged` 事件刷新双窗体。
 - **[UrlHelper.cs](../QRCode/UrlHelper.cs)**：无空白校验、协议头与 `www.` 识别、常见 TLD 白名单裸域名识别、自动补全 `http://` 以及 WM IE Mobile / 桌面 `ProcessStartInfo` 浏览器拉起。

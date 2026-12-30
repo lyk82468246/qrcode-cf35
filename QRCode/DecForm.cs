@@ -1,18 +1,12 @@
 using System;
 using System.Drawing;
 using System.IO;
-using System.Text;
 using System.Windows.Forms;
-using ZXing;
 
 namespace QRCode
 {
     public partial class DecForm : Form
     {
-        // 解码用的最大边长（像素）：大于这个就先按比例缩小再喂给 ZXing。
-        // 这是 WM6 真机上把"3 分钟解码"压回 1~2 秒的关键。
-        private const int MaxDecodeSide = 800;
-
         private bool _layoutReady;
 
         public DecForm()
@@ -117,9 +111,12 @@ namespace QRCode
                 try
                 {
                     if (File.Exists(AppState.LoadedFilePath))
-                        AppState.LoadedBitmap = LoadDownsampled(AppState.LoadedFilePath, MaxDecodeSide);
+                        AppState.LoadedBitmap = BarcodeService.LoadDownsampled(AppState.LoadedFilePath, BarcodeService.MaxDecodeSide);
                 }
-                catch { /* 上次的文件没了/读不动就算了 */ }
+                catch (Exception ex)
+                {
+                    DiagLog.Error("DecForm.ApplyState reload", ex);
+                }
             }
             if (AppState.LoadedBitmap != null) picDec.Image = AppState.LoadedBitmap;
             if (AppState.LastDecodedText != null) txtResult.Text = AppState.LastDecodedText;
@@ -127,15 +124,13 @@ namespace QRCode
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
+            if (AppSettings.Current != null) AppSettings.Current.Save();
             if (!Program.ExitRequested)
             {
                 e.Cancel = true;
-                if (AppSettings.Current != null) AppSettings.Current.Save();
-                if (Program.GenInstance != null && !Program.GenInstance.IsDisposed) Program.GenInstance.Show();
-                this.Hide();
+                Program.RequestExit();
                 return;
             }
-            if (AppSettings.Current != null) AppSettings.Current.Save();
             I18n.LanguageChanged -= new EventHandler(OnLanguageChanged);
             base.OnClosing(e);
         }
@@ -159,57 +154,31 @@ namespace QRCode
 
         private void LoadAndDecode(string path)
         {
+            // 32 MB Slot-0 内存护栏：加载新图前先释放旧位图，避免两张位图同时驻留导致 OOM。
+            picDec.Image = null;
+            AppState.ClearLoadedBitmap();
+
             Bitmap newBmp;
             try
             {
-                newBmp = LoadDownsampled(path, MaxDecodeSide);
+                newBmp = BarcodeService.LoadDownsampled(path, BarcodeService.MaxDecodeSide);
             }
             catch (Exception ex)
             {
+                DiagLog.Error("DecForm.LoadAndDecode", ex);
                 MessageBox.Show(I18n.T("msg.loadFailed", ex.Message), I18n.T("msg.error"));
                 return;
             }
 
-            Bitmap old = AppState.LoadedBitmap;
             AppState.LoadedBitmap = newBmp;
             AppState.LoadedFilePath = path;
             picDec.Image = newBmp;
             txtFilePath.Text = Path.GetFileName(path);
-            if (old != null && old != newBmp) old.Dispose();
 
             // 把解码推到下一轮消息循环；这样选中的图片能先重绘出来，
             // 用户看到的"正在工作"反馈先到位，不会以为 OFD 卡住。
             // 注：CF 3.5 没有 MethodInvoker，用现成的 EventHandler 委托。
             this.BeginInvoke(new EventHandler(DecodeNowAsync));
-        }
-
-        // 按最长边 maxSide 等比缩小。原图大才会缩，不超过就原样返回。
-        // CF 3.5 没有"流式解码到指定尺寸"，这里只能先 new Bitmap 再 DrawImage —
-        // 真正治标的办法是从源头（相机分辨率）就压住，见 DoScan。
-        private static Bitmap LoadDownsampled(string path, int maxSide)
-        {
-            Bitmap src = new Bitmap(path);
-            int w = src.Width, h = src.Height;
-            int longest = w > h ? w : h;
-            if (longest <= maxSide) return src;
-
-            double s = (double)maxSide / longest;
-            int nw = (int)(w * s); if (nw < 1) nw = 1;
-            int nh = (int)(h * s); if (nh < 1) nh = 1;
-            try
-            {
-                Bitmap small = new Bitmap(nw, nh);
-                using (Graphics g = Graphics.FromImage(small))
-                    g.DrawImage(src, new Rectangle(0, 0, nw, nh),
-                                     new Rectangle(0, 0, w, h), GraphicsUnit.Pixel);
-                src.Dispose();
-                return small;
-            }
-            catch
-            {
-                // 缩小失败就退回原图，至少不让流程断
-                return src;
-            }
         }
 
         private void DecodeNowAsync(object sender, EventArgs e) { DecodeNow(); }
@@ -219,41 +188,32 @@ namespace QRCode
             if (AppState.LoadedBitmap == null) return;
             try
             {
-                // 两段式：先快路径（不旋转、不"努力尝试"），多数情况秒出；
-                // 没识别到再走严格模式补一刀。可避免在常见场景里白白等几分钟。
-                BarcodeReader reader = new BarcodeReader();
-                reader.AutoRotate = false;
-                reader.Options.TryHarder = false;
-                Result result = reader.Decode(AppState.LoadedBitmap);
+                DecodeOutcome outcome = BarcodeService.DecodeTwoStage(AppState.LoadedBitmap);
 
-                if (result == null)
-                {
-                    reader.AutoRotate = true;
-                    reader.Options.TryHarder = true;
-                    result = reader.Decode(AppState.LoadedBitmap);
-                }
-
-                if (result == null)
+                if (!outcome.Success)
                 {
                     lblFormat.Text = I18n.T("label.detectedFmt", I18n.T("fmt.unknown"));
                     txtResult.Text = "";
                     AppState.LastDecodedFormat = I18n.T("fmt.unknown");
                     AppState.LastDecodedText = "";
+                    if (AppSettings.Current != null) AppSettings.Current.Save();
                     MessageBox.Show(I18n.T("msg.notRecognized"), I18n.T("msg.tip"));
                 }
                 else
                 {
-                    string fmt = result.BarcodeFormat.ToString();
+                    string fmt = outcome.Format.ToString();
                     lblFormat.Text = I18n.T("label.detectedFmt", fmt);
-                    txtResult.Text = result.Text;
+                    txtResult.Text = outcome.Text;
                     AppState.LastDecodedFormat = fmt;
-                    AppState.LastDecodedText = result.Text;
-                    OfferToOpenUrl(result.Text);
+                    AppState.LastDecodedText = outcome.Text;
+                    if (AppSettings.Current != null) AppSettings.Current.Save();
+                    OfferToOpenUrl(outcome.Text);
                 }
                 UpdateMenuStates();
             }
             catch (Exception ex)
             {
+                DiagLog.Error("DecForm.DecodeNow", ex);
                 MessageBox.Show(I18n.T("msg.decFailed", ex.Message), I18n.T("msg.error"));
             }
         }
@@ -283,14 +243,18 @@ namespace QRCode
             {
                 string path = Path.Combine(AppPaths.GetOutputDir(),
                                            AppPaths.TimestampedName("decoded", "txt"));
-                using (StreamWriter sw = new StreamWriter(path, false, Encoding.UTF8))
+                if (!StorageGuard.HasEnoughSpace(path, StorageGuard.MinMediaFreeBytes))
                 {
-                    sw.Write(txtResult.Text);
+                    MessageBox.Show(I18n.T("msg.diskFull"), I18n.T("msg.error"));
+                    return;
                 }
+                StorageGuard.WriteAllTextAtomic(path, txtResult.Text);
+                DiagLog.Info("Saved text: " + path);
                 MessageBox.Show(I18n.T("msg.savedAt", path), I18n.T("msg.tip"));
             }
             catch (Exception ex)
             {
+                DiagLog.Error("DecForm.SaveText", ex);
                 MessageBox.Show(I18n.T("msg.saveFailed", ex.Message), I18n.T("msg.error"));
             }
         }
@@ -311,6 +275,7 @@ namespace QRCode
             try { DoScan(); }
             catch (Exception ex)
             {
+                DiagLog.Error("DecForm.Scan", ex);
                 MessageBox.Show(I18n.T("msg.cameraUnavail", ex.Message), I18n.T("msg.error"));
             }
         }
@@ -327,7 +292,10 @@ namespace QRCode
                 // 不然真机默认 5M 会让相机自身保存几分钟、回来再 OOM。
                 dlg.StillQuality = Microsoft.WindowsMobile.Forms.CameraCaptureStillQuality.Low;
                 try { dlg.Resolution = new System.Drawing.Size(640, 480); }
-                catch { /* 个别设备不支持任意分辨率，至少 Quality.Low 还在生效 */ }
+                catch (Exception ex)
+                {
+                    DiagLog.Warn("CameraCaptureDialog.Resolution unsupported: " + ex.Message);
+                }
 
                 dlg.DefaultFileName = "scan.jpg";
                 if (dlg.ShowDialog() == DialogResult.OK)

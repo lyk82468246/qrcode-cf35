@@ -7,7 +7,7 @@ namespace QRCode
 {
     /// <summary>
     /// 持久化配置：JSON 文件，写入 &lt;Personal&gt;\QRCode\config.json
-    /// 借鉴自 lyk82468246/localsend-winforms 的 Backend/AppSettings.cs。
+    /// 支持原子落盘（.tmp -> .bak -> 替换）与损坏自动回退恢复。
     /// </summary>
     public sealed class AppSettings
     {
@@ -34,22 +34,34 @@ namespace QRCode
 
         public static AppSettings Current { get; private set; }
 
+        public string FilePath { get { return _path; } }
+
         public static AppSettings LoadOrCreate()
         {
-            string dir = AppPaths.GetOutputDir();
-            string path = Path.Combine(dir, "config.json");
+            return LoadOrCreate(null);
+        }
+
+        public static AppSettings LoadOrCreate(string customPath)
+        {
+            string path = string.IsNullOrEmpty(customPath)
+                ? Path.Combine(AppPaths.GetOutputDir(), "config.json")
+                : customPath;
 
             AppSettings s = new AppSettings();
             s._path = path;
             s.GenHistory = new List<string>();
             s.DecHistory = new List<string>();
 
-            if (File.Exists(path))
+            string[] candidates = StorageGuard.GetRecoveryCandidates(path);
+            for (int i = 0; i < candidates.Length; i++)
             {
+                string cand = candidates[i];
+                if (!File.Exists(cand)) continue;
                 try
                 {
                     string text;
-                    using (StreamReader r = new StreamReader(path, Encoding.UTF8)) text = r.ReadToEnd();
+                    using (StreamReader r = new StreamReader(cand, Encoding.UTF8))
+                        text = r.ReadToEnd();
                     Dictionary<string, object> o = Json.ParseObject(text);
                     s.Language          = JsonHelpers.AsString(o, "language");
                     s.LastForm          = JsonHelpers.AsString(o, "lastForm");
@@ -60,8 +72,14 @@ namespace QRCode
                     s.LastDecodedFormat = JsonHelpers.AsString(o, "lastDecodedFormat");
                     LoadStringList(o, "genHistory", s.GenHistory);
                     LoadStringList(o, "decHistory", s.DecHistory);
+                    if (i > 0)
+                        DiagLog.Warn("AppSettings recovered from backup: " + cand);
+                    break;
                 }
-                catch { /* 损坏的 config 不要拖死启动 */ }
+                catch (Exception ex)
+                {
+                    DiagLog.Error("AppSettings parse failed for " + cand, ex);
+                }
             }
 
             Current = s;
@@ -72,6 +90,11 @@ namespace QRCode
         {
             try
             {
+                if (!StorageGuard.HasEnoughSpace(_path, StorageGuard.MinConfigFreeBytes))
+                {
+                    DiagLog.Warn("AppSettings.Save skipped: low disk space for " + _path);
+                    return;
+                }
                 Dictionary<string, object> o = new Dictionary<string, object>();
                 o["language"]          = Language;
                 o["lastForm"]          = LastForm;
@@ -82,10 +105,12 @@ namespace QRCode
                 o["lastDecodedFormat"] = LastDecodedFormat;
                 if (GenHistory != null) o["genHistory"] = ToObjectList(GenHistory);
                 if (DecHistory != null) o["decHistory"] = ToObjectList(DecHistory);
-                using (StreamWriter w = new StreamWriter(_path, false, Encoding.UTF8))
-                    w.Write(Json.Stringify(o));
+                StorageGuard.WriteAllTextAtomic(_path, Json.Stringify(o));
             }
-            catch { /* 配置写不进去也别影响主流程 */ }
+            catch (Exception ex)
+            {
+                DiagLog.Error("AppSettings.Save", ex);
+            }
         }
 
         private static void LoadStringList(Dictionary<string, object> o, string key, List<string> target)

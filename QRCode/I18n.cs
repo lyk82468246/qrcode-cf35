@@ -134,6 +134,8 @@ namespace QRCode
             en["msg.genFailed"] = "Generate failed: {0}";  zh["msg.genFailed"] = "生成失败: {0}";
             en["msg.decFailed"] = "Decode failed: {0}";    zh["msg.decFailed"] = "解析失败: {0}";
             en["msg.saveFailed"] = "Save failed: {0}";     zh["msg.saveFailed"] = "保存失败: {0}";
+            en["msg.diskFull"] = "Not enough free storage space to save file.";
+            zh["msg.diskFull"] = "可用存储空间不足，无法保存文件。";
             en["msg.loadFailed"] = "Load failed: {0}";     zh["msg.loadFailed"] = "无法加载图片: {0}";
             en["msg.cameraUnavail"] = "Camera unavailable: {0}"; zh["msg.cameraUnavail"] = "摄像头不可用: {0}";
             en["msg.openUrlPrompt"] = "The decoded content looks like a URL:\n\n{0}\n\nOpen in browser?";

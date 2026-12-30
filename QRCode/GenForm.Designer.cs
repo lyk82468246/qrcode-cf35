@@ -142,7 +142,7 @@ namespace QRCode
             this.Menu = this.mainMenu1;
             this.Text = "QR Tool - Generate";
             this.AutoScroll = false;
-            this.MinimizeBox = false;
+            this.MinimizeBox = true;
         }
 
         #endregion

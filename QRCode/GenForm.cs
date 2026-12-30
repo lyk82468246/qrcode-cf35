@@ -2,11 +2,8 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using ZXing;
-using ZXing.Common;
-using ZXing.QrCode;
 
 namespace QRCode
 {
@@ -150,17 +147,13 @@ namespace QRCode
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
-            // 仅当用户真的点了"退出"才让窗体销毁；否则视作"隐藏到后台"。
-            // 这样在 PC 上点 X、在 WM 上点 OK 都不会意外终止进程。
+            SaveState();
             if (!Program.ExitRequested)
             {
                 e.Cancel = true;
-                SaveState();
-                if (Program.DecInstance != null && !Program.DecInstance.IsDisposed) Program.DecInstance.Show();
-                this.Hide();
+                Program.RequestExit();
                 return;
             }
-            SaveState();
             I18n.LanguageChanged -= new EventHandler(OnLanguageChanged);
             base.OnClosing(e);
         }
@@ -168,14 +161,6 @@ namespace QRCode
         private void UpdateMenuStates()
         {
             miSave.Enabled = (AppState.GeneratedBitmap != null);
-        }
-
-        private static bool Is2D(BarcodeFormat f)
-        {
-            return f == BarcodeFormat.QR_CODE
-                || f == BarcodeFormat.DATA_MATRIX
-                || f == BarcodeFormat.AZTEC
-                || f == BarcodeFormat.PDF_417;
         }
 
         private void Generate()
@@ -191,80 +176,21 @@ namespace QRCode
 
             try
             {
-                BarcodeWriterGeneric writer = new BarcodeWriterGeneric();
-                writer.Format = fi.Format;
-
                 Size inner = picGen.GetInnerSize();
-                int boxW = inner.Width;
-                int boxH = inner.Height;
-                if (boxW < 32) boxW = 200;
-                if (boxH < 32) boxH = 200;
-
-                if (Is2D(fi.Format))
-                {
-                    int side = Math.Min(boxW, boxH);
-                    QrCodeEncodingOptions opts = new QrCodeEncodingOptions();
-                    opts.Width = side;
-                    opts.Height = side;
-                    opts.Margin = 1;
-                    opts.CharacterSet = "UTF-8";
-                    writer.Options = opts;
-                }
-                else
-                {
-                    EncodingOptions opts = new EncodingOptions();
-                    opts.Width = boxW;
-                    opts.Height = Math.Min(boxH, 90);
-                    opts.Margin = 4;
-                    writer.Options = opts;
-                }
-
-                BitMatrix matrix = writer.Encode(text);
-                Bitmap bmp = MatrixToBitmap(matrix);
+                Bitmap bmp = BarcodeService.GenerateBitmap(fi.Format, text, inner.Width, inner.Height);
                 Bitmap old = AppState.GeneratedBitmap;
                 AppState.GeneratedBitmap = bmp;
                 picGen.Image = bmp;
                 if (old != null) old.Dispose();
                 UpdateMenuStates();
+                SaveState();
+                DiagLog.Info("Generated format=" + fi.Format + " size=" + bmp.Width + "x" + bmp.Height);
             }
             catch (Exception ex)
             {
+                DiagLog.Error("GenForm.Generate", ex);
                 MessageBox.Show(I18n.T("msg.genFailed", ex.Message), I18n.T("msg.error"));
             }
-        }
-
-        private static Bitmap MatrixToBitmap(BitMatrix matrix)
-        {
-            int w = matrix.Width;
-            int h = matrix.Height;
-            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
-            BitmapData data = bmp.LockBits(
-                new Rectangle(0, 0, w, h),
-                ImageLockMode.WriteOnly,
-                PixelFormat.Format24bppRgb);
-            try
-            {
-                int stride = data.Stride;
-                byte[] buf = new byte[stride * h];
-                for (int y = 0; y < h; y++)
-                {
-                    int row = y * stride;
-                    for (int x = 0; x < w; x++)
-                    {
-                        byte v = matrix[x, y] ? (byte)0 : (byte)255;
-                        int idx = row + x * 3;
-                        buf[idx] = v;
-                        buf[idx + 1] = v;
-                        buf[idx + 2] = v;
-                    }
-                }
-                Marshal.Copy(buf, 0, data.Scan0, buf.Length);
-            }
-            finally
-            {
-                bmp.UnlockBits(data);
-            }
-            return bmp;
         }
 
         private void SaveImage()
@@ -278,11 +204,18 @@ namespace QRCode
             {
                 string path = Path.Combine(AppPaths.GetOutputDir(),
                                            AppPaths.TimestampedName("qr", "png"));
-                AppState.GeneratedBitmap.Save(path, ImageFormat.Png);
+                if (!StorageGuard.HasEnoughSpace(path, StorageGuard.MinMediaFreeBytes))
+                {
+                    MessageBox.Show(I18n.T("msg.diskFull"), I18n.T("msg.error"));
+                    return;
+                }
+                StorageGuard.SaveBitmapSafe(AppState.GeneratedBitmap, path, ImageFormat.Png);
+                DiagLog.Info("Saved image: " + path);
                 MessageBox.Show(I18n.T("msg.savedAt", path), I18n.T("msg.tip"));
             }
             catch (Exception ex)
             {
+                DiagLog.Error("GenForm.SaveImage", ex);
                 MessageBox.Show(I18n.T("msg.saveFailed", ex.Message), I18n.T("msg.error"));
             }
         }

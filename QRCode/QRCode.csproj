@@ -69,8 +69,11 @@
     <Compile Include="AppPaths.cs" />
     <Compile Include="AppSettings.cs" />
     <Compile Include="AppState.cs" />
+    <Compile Include="BarcodeService.cs" />
+    <Compile Include="DiagLog.cs" />
     <Compile Include="I18n.cs" />
     <Compile Include="Json.cs" />
+    <Compile Include="StorageGuard.cs" />
     <Compile Include="UrlHelper.cs" />
     <Compile Include="GenForm.cs">
       <SubType>Form</SubType>
